@@ -29,7 +29,9 @@ it("the pinned pi lists the package's skills as its manifest names them, with no
   expect(manifest.pi).toEqual({ extensions: ["./dist/extensions"], skills: ["./skills"] });
   // The Plugins page names a package's skills from its `comchatx` field alone.
   expect(skills.map((skill) => skill.name).sort()).toEqual(Object.keys(manifest.comchatx.skills).sort());
-  for (const skill of skills) expect(skill.description.trim(), skill.name).not.toBe("");
+  // The description is cx's, as pi reads it; the seller's line is the manifest's own.
+  expect(skills.map((skill) => skill.description)).toEqual(["The question card in the seller's chat, by `ask_user_question`, `propose` and `suggest_plugins`: the seller presses an answer on it. Options written in your words have nothing to press."]);
+  expect(manifest.comchatx.skills).toEqual({ "cx-ask-user-question": { about: { en: "Tells cx how to ask you and how your answers come back.", zh: "告诉 cx 怎样提问、回答如何传回。" } } });
 });
 
 it("ships its built extension, its skills, its README in English and in Chinese and its license, and nothing else", () => {
