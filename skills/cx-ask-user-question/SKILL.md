@@ -1,6 +1,6 @@
 ---
 name: cx-ask-user-question
-description: Tells cx how to ask you and how your answers come back.
+description: "The question card in the seller's chat, by `ask_user_question`, `propose` and `suggest_plugins`: the seller presses an answer on it. Options written in your words have nothing to press."
 ---
 
 - `ask_user_question` puts one to four questions on one card in the seller's chat. Each question has one to four options; an option has a name of up to 30 characters and an optional line of up to 60. A question is up to 100 characters. `multiSelect: true` lets the seller choose more than one option.
