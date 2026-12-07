@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- An install from a plugin card is recorded as answered and tells cx nothing, then or at a later start; the plugin is loaded at the seller's next message. A close, or a card none of whose plugins showed, still reaches cx.
+- An install from a plugin card is recorded as answered and tells cx nothing, then or at a later start: pressing Install does not send cx a message or start a turn. If the plugin is installed and loaded, it is available for subsequent messages. A close, or a card none of whose plugins showed, still reaches cx.
 
 ## 0.2.1
 
