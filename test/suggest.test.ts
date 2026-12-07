@@ -8,13 +8,14 @@ import { agentFiles, loopbackModel, RpcPi } from "./rpc.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PI = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "cli.js");
-const RELOAD = join(ROOT, "test", "fixtures", "reload-command.ts");
 const stops: (() => Promise<void> | void)[] = [];
 afterEach(async () => { for (const stop of stops.splice(0).reverse()) await stop(); });
 
 type Message = Record<string, unknown>;
 const isInput = (message: Message): boolean => message["type"] === "extension_ui_request" && message["method"] === "input";
 const PACKAGES = ["cx-review-lens", "@comchatx/cx-schedule"];
+const INSTALLED = "The seller installed @comchatx/cx-schedule from your plugin card; it is loaded now.";
+const RESULT = "The plugin card was asked for. An Install, once its plugin is installed and loaded, a close, or that none of the plugins could be shown, arrives as a later message.";
 
 /** pi's agent directory and tenant for a loopback model that makes `calls`, with this package listed in the tenant. */
 async function world(calls: { name: string; arguments: unknown }[]) {
@@ -43,7 +44,7 @@ async function world(calls: { name: string; arguments: unknown }[]) {
 
 const nth = (pi: RpcPi, count: number): Promise<Message> => pi.when((message) => isInput(message) && pi.heard.filter(isInput).indexOf(message) === count - 1);
 
-it("in pi's RPC mode a plugin card returns at once and waits as the page's form; an Install is recorded and hands cx nothing, while a close, and a card none of whose plugins showed, each reach cx as its text", async () => {
+it("in pi's RPC mode a plugin card returns at once and waits as the page's form; an Install, a close, and a card none of whose plugins showed each reach cx as one message that starts a turn", async () => {
   const call = { name: SUGGEST, arguments: { title: "For your listings", packages: PACKAGES } };
   const { model, start, records, customs } = await world([call, call, call]);
   const pi = start();
@@ -54,21 +55,19 @@ it("in pi's RPC mode a plugin card returns at once and waits as the page's form;
   // The turn ended with the card unanswered: the tool's result came back without it.
   const ended = pi.heard.find((message) => message["type"] === "tool_execution_end")!;
   expect(ended).toMatchObject({ toolName: SUGGEST, isError: false });
-  expect((ended["result"] as { content: { text: string }[] }).content.map((one) => one.text)).toEqual(["The plugin card was asked for. A close, or that none of the plugins could be shown, arrives as a later message; an Install arrives as nothing."]);
+  expect((ended["result"] as { content: { text: string }[] }).content.map((one) => one.text)).toEqual([RESULT]);
   const form = JSON.parse(String(first["placeholder"])) as { ask: string };
   expect([first["title"], first["timeout"], form]).toEqual(["For your listings", NEVER, { form: PLUGINS_FORM, ask: form.ask, packages: PACKAGES }]);
 
-  // The Install is recorded as answered; cx is handed nothing and no turn starts.
-  const before = model.texts.length;
+  // The Install is recorded and handed to cx as one message, which starts a turn; in it the model asks the next card.
+  const handed = pi.settled();
   pi.write({ type: "extension_ui_response", id: first["id"], value: JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }) });
-  expect(await pi.send({ type: "get_state" })).toMatchObject({ success: true });
-  expect(customs().map((entry) => entry["data"])).toContainEqual({ answered: form.ask, value: JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }) });
-  expect(model.texts).toHaveLength(before);
-  expect(records()).toEqual([]);
-
-  // The seller's next message: the model asks the next card, whose close is handed to cx and starts a turn, in which it asks the third.
-  await pi.send({ type: "prompt", message: "And now?" });
   const second = await nth(pi, 2);
+  await handed;
+  expect(customs().map((entry) => entry["data"])).toContainEqual({ answered: form.ask, value: JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }) });
+  expect(model.texts.filter((text) => text === INSTALLED)).toEqual([INSTALLED]);
+
+  // The second card's close is handed to cx and starts a turn, in which the model asks the third.
   pi.write({ type: "extension_ui_response", id: second["id"], cancelled: true });
   const third = await nth(pi, 3);
   expect(model.texts).toContain("The seller put the plugin card away without installing any.");
@@ -76,15 +75,16 @@ it("in pi's RPC mode a plugin card returns at once and waits as the page's form;
   pi.write({ type: "extension_ui_response", id: third["id"], value: JSON.stringify({ form: PLUGINS_FORM, added: null }) });
   await last;
   expect(model.texts.at(-1)).toBe("None of the plugins you named could be shown to the seller.");
-  expect(model.texts.filter((text) => text.includes("install"))).toEqual(["The seller put the plugin card away without installing any."]);
+  expect(model.texts.filter((text) => text.startsWith("The seller"))).toEqual([INSTALLED, "The seller put the plugin card away without installing any."]);
   const asks = [second, third].map((one) => (JSON.parse(String(one["placeholder"])) as { ask: string }).ask);
   expect(records().map((entry) => entry["details"])).toEqual([
+    { form: PLUGINS_FORM, ask: form.ask, title: "For your listings", packages: PACKAGES, added: "@comchatx/cx-schedule" },
     { form: PLUGINS_FORM, ask: asks[0], title: "For your listings", packages: PACKAGES, added: null },
     { form: PLUGINS_FORM, ask: asks[1], title: "For your listings", packages: PACKAGES, added: null },
   ]);
 }, 90_000);
 
-it("in pi's RPC mode a plugin card left open is asked again, the same asking, when pi starts on the session again; its Install then hands cx nothing, at the answer, after a reload, or at a later start", async () => {
+it("in pi's RPC mode a plugin card left open is asked again, the same asking, when pi starts on the session again; its Install is then handed to cx once, and a later start hands nothing again", async () => {
   const { model, start, records } = await world([{ name: SUGGEST, arguments: { title: "For your listings", packages: PACKAGES } }]);
   const first = start();
   const settled = first.settled();
@@ -92,30 +92,29 @@ it("in pi's RPC mode a plugin card left open is asked again, the same asking, wh
   const asked = await first.when(isInput);
   await settled;
   await first.stop();
-  const second = start(["--continue", "--extension", RELOAD]);
+  const second = start(["--continue"]);
   const again = await second.when(isInput);
   expect([again["title"], again["placeholder"]]).toEqual([asked["title"], asked["placeholder"]]);
+  const handed = second.settled();
+  second.write({ type: "extension_ui_response", id: again["id"], value: JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }) });
+  await handed;
+  expect(model.texts.filter((text) => text === INSTALLED)).toEqual([INSTALLED]);
+  expect(records().map((entry) => entry["content"])).toEqual([INSTALLED]);
   const before = model.texts.length;
-  second.write({ type: "extension_ui_response", id: again["id"], value: JSON.stringify({ form: PLUGINS_FORM, added: "cx-review-lens" }) });
-  expect(await second.send({ type: "get_state" })).toMatchObject({ success: true });
-  // The steward's reload after the install: the card is not asked again, and cx is handed nothing.
-  await second.send({ type: "prompt", message: "/reload-now" });
-  expect(await second.send({ type: "get_state" })).toMatchObject({ success: true });
-  expect(second.heard.filter(isInput)).toHaveLength(1);
-  expect([model.texts.length, records()]).toEqual([before, []]);
   await second.stop();
 
-  // A fresh start on the same session: nothing is asked, nothing is handed over, and no turn runs.
+  // A fresh start on the same session: the Install was handed, so nothing is asked, nothing is handed over, and no turn runs.
   const third = start(["--continue"]);
   expect(await third.send({ type: "get_state" })).toMatchObject({ success: true });
   expect(await third.send({ type: "get_state" })).toMatchObject({ success: true });
-  expect([third.heard.filter(isInput), model.texts.length, records()]).toEqual([[], before, []]);
+  expect([third.heard.filter(isInput), model.texts.length, records().length]).toEqual([[], before, 1]);
 }, 90_000);
 
-it("an Install recorded leaves the card waiting on nothing; a close or none shown, recorded but not yet handed over, still waits to be handed over", () => {
+it("an Install, a close or none shown, recorded but not yet handed over, waits to be handed over at the next start", () => {
   const card = suggestionOf("card", { title: "For your listings", packages: PACKAGES });
   const entries = (value: string | null) => [{ type: "custom", customType: KIND, data: { asked: card } }, { type: "custom", customType: KIND, data: { answered: "card", value } }];
-  expect(waiting(entries(JSON.stringify({ form: PLUGINS_FORM, added: "cx-review-lens" })))).toEqual([]);
+  const install = JSON.stringify({ form: PLUGINS_FORM, added: "cx-review-lens" });
+  expect(waiting(entries(install))).toEqual([{ asked: card, answered: { value: install } }]);
   expect(waiting(entries(null))).toEqual([{ asked: card, answered: { value: undefined } }]);
   const none = JSON.stringify({ form: PLUGINS_FORM, added: null });
   expect(waiting(entries(none))).toEqual([{ asked: card, answered: { value: none } }]);
