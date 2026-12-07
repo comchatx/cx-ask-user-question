@@ -135,12 +135,17 @@ export function addedOf(suggestion: Suggestion, value: string | undefined): { re
   return { added: null, shown: !(added === null) };
 }
 
-/** What cx reads of a plugin card closed, or none of whose plugins showed. An Install is handed to cx as nothing. */
-export const suggestionText = (answer: { readonly shown: boolean }): string =>
-  answer.shown ? "The seller put the plugin card away without installing any." : "None of the plugins you named could be shown to the seller.";
+/** What cx reads of a plugin card answered: the plugin installed and loaded, the card put away, or none of its plugins shown. */
+export const suggestionText = (answer: { readonly added: string | null; readonly shown: boolean }): string =>
+  answer.added !== null ? `The seller installed ${answer.added} from your plugin card; it is loaded now.`
+    : answer.shown ? "The seller put the plugin card away without installing any." : "None of the plugins you named could be shown to the seller.";
 
-/** An Install on a plugin card: answered, with nothing for cx. */
-const installed = (form: Asked, value: string | undefined): boolean => form.form === PLUGINS_FORM && addedOf(form, value).added !== null;
+/** The plugin an Install on a plugin card chose, or none. */
+const installedOf = (form: Asked, value: string | undefined): string | null => (form.form === PLUGINS_FORM ? addedOf(form, value).added : null);
+
+/** Whether this pi has a tool or a command, a skill among them, from the npm package `name`. */
+export const loaded = (pi: Pick<ExtensionAPI, "getAllTools" | "getCommands">, name: string): boolean =>
+  [...pi.getAllTools(), ...pi.getCommands()].some(({ sourceInfo }) => sourceInfo.source === `npm:${name}` || sourceInfo.source.startsWith(`npm:${name}@`));
 
 export const proposalOf = (ask: string, params: ProposeParams): Proposal =>
   ({ form: CONFIRM_FORM, ask, title: params.title, ...(params.message === undefined || params.message === "" ? {} : { message: params.message }) });
@@ -210,16 +215,18 @@ async function place(form: Form | Proposal, where: Place, cwd: string): Promise<
 }
 const placed = (file: string): string => `The card is in the seller's Inbox at ${file}. Their answer will arrive as a later message naming the card.`;
 
-type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown };
-/** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. An Install has none. */
+type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown; readonly message?: { readonly role?: unknown } };
+/** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. */
 export type Waiting = { readonly asked: Asked; readonly answered?: { readonly value: string | undefined } };
 /**
  * The askings of the conversation's branch that cx has no answer to, in the order asked. An asking is done when the message that hands
  * its answer to cx is in the record; the answer the seller gave is recorded first, so one that never reached cx is handed over, not asked again.
+ * An Install the seller has spoken after is done: cx goes on from their words.
  */
 export function waiting(entries: readonly Entry[]): readonly Waiting[] {
   const open = new Map<string, Waiting>();
   for (const entry of entries) {
+    if (entry.type === "message" && entry.message?.role === "user") { for (const [ask, one] of open) if (one.answered !== undefined && installedOf(one.asked, one.answered.value) !== null) open.delete(ask); continue; }
     if (entry.customType !== KIND) continue;
     if (entry.type === "custom_message") { const ask = (entry.details as { ask?: unknown } | undefined)?.ask; if (typeof ask === "string") open.delete(ask); continue; }
     if (entry.type !== "custom") continue;
@@ -228,7 +235,7 @@ export function waiting(entries: readonly Entry[]): readonly Waiting[] {
     const was = data?.answered === undefined ? undefined : open.get(data.answered);
     if (was === undefined) continue;
     const value = data?.value ?? undefined;
-    if (installed(was.asked, value)) open.delete(was.asked.ask); else open.set(was.asked.ask, { asked: was.asked, answered: { value } });
+    open.set(was.asked.ask, { asked: was.asked, answered: { value } });
   }
   return [...open.values()];
 }
@@ -238,10 +245,10 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
   let live = true;
   pi.on("session_shutdown", () => { live = false; });
   /** Hands the seller's answer to cx as a message, its `details` the page's record of the answered card. */
-  const handOver = (form: Asked, value: string | undefined): void => {
+  const handOver = (form: Asked, value: string | undefined, triggerTurn = true): void => {
     if (form.form === PLUGINS_FORM) {
       const answer = addedOf(form, value);
-      pi.sendMessage({ customType: KIND, content: suggestionText(answer), display: true, details: { form: PLUGINS_FORM, ask: form.ask, title: form.title, packages: form.packages, added: answer.added } }, { triggerTurn: true });
+      pi.sendMessage({ customType: KIND, content: suggestionText(answer), display: true, details: { form: PLUGINS_FORM, ask: form.ask, title: form.title, packages: form.packages, added: answer.added } }, { triggerTurn });
       return;
     }
     if (form.form === CONFIRM_FORM) {
@@ -261,15 +268,21 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     void ctx.ui.input(title, placeholder, { timeout: NEVER }).then((value) => {
       if (!live) return;
       pi.appendEntry(KIND, { answered: form.ask, value: value ?? null });
-      if (!installed(form, value)) handOver(form, value);
+      if (installedOf(form, value) === null) handOver(form, value);
     });
   };
   // The computer was switched off, or pi restarted, with an asking open: a card unanswered is asked again, as the same asking, and an
-  // answer the seller gave that cx never got is handed to cx.
-  pi.on("session_start", (_event, ctx) => {
+  // answer the seller gave that cx never got is handed to cx. An Install is handed over at the reload that loads its plugin, the ones ready
+  // together in one turn.
+  pi.on("session_start", (event, ctx) => {
+    const ready: { readonly asked: Asked; readonly value: string | undefined }[] = [];
     for (const one of waiting(ctx.sessionManager.getBranch() as readonly Entry[])) {
-      if (one.answered === undefined) ask(one.asked, ctx); else handOver(one.asked, one.answered.value);
+      if (one.answered === undefined) { ask(one.asked, ctx); continue; }
+      const added = installedOf(one.asked, one.answered.value);
+      if (added === null) handOver(one.asked, one.answered.value);
+      else if (event.reason === "reload" && loaded(pi, added)) ready.push({ asked: one.asked, value: one.answered.value });
     }
+    ready.forEach((one, at) => handOver(one.asked, one.value, at === ready.length - 1));
   });
   pi.registerTool({
     name: TOOL,
@@ -303,14 +316,14 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
   });  pi.registerTool({
     name: SUGGEST,
     label: "Suggest plugins to the seller",
-    description: "Put one to three plugins, by their npm names, on one card in the seller's chat, each with its own Install. Nothing is installed unless the seller presses. Returns at once; the seller's close, or that none of the plugins could be shown, arrives later as a message. Pressing Install does not send cx a message or start a turn. If the plugin is installed and loaded, it is available for subsequent messages.",
+    description: "Put one to three plugins, by their npm names, on one card in the seller's chat, each with its own Install. Nothing is installed unless the seller presses. Returns at once; the seller's close, that none of the plugins could be shown, or an Install once its plugin is loaded, arrives later as a message, an Install only if the seller has written nothing since.",
     promptSnippet: "Suggest one to three plugins to the seller on one card, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {
       const form = suggestionOf(randomUUID(), params as SuggestParams);
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
-      return { content: [{ type: "text", text: "The plugin card was asked for. A close, or that none of the plugins could be shown, arrives as a later message; an Install arrives as nothing." }], details: { ask: form.ask } };
+      return { content: [{ type: "text", text: "The plugin card was asked for. A close, or that none of the plugins could be shown, arrives as a later message; an Install arrives once its plugin is loaded." }], details: { ask: form.ask } };
     },
   });
 }

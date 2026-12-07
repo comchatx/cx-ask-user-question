@@ -1,0 +1,7 @@
+{
+  "name": "cx-review-lens",
+  "version": "1.0.0",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./index.ts"] }
+}

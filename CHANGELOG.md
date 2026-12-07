@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- An Install from a plugin card is handed to cx once, as "The seller installed <name> from your plugin card; it is loaded now.", at the reload that loads that plugin in cx's pi, unless the seller has written since; the Installs ready together start one turn. An install that fails or is cancelled, a reload of something else, and a later start hand nothing.
+- The package is tested on pi 1.7.0, the box's version.
+
 ## 0.2.2
 
 - An install from a plugin card is recorded as answered and tells cx nothing, then or at a later start: pressing Install does not send cx a message or start a turn. If the plugin is installed and loaded, it is available for subsequent messages. A close, or a card none of whose plugins showed, still reaches cx.

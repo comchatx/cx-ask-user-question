@@ -1,0 +1,7 @@
+{
+  "name": "cx-other",
+  "version": "1.0.0",
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./index.ts"] }
+}

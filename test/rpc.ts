@@ -5,18 +5,22 @@ import { createInterface } from "node:readline";
 
 /**
  * A model on loopback that answers `Done.`, or the next of `calls` as a tool call while any is left, and keeps the last user text of each
- * request. `hold` keeps the answer to a request, counted from 1, until the promise it gives settles: cx is at work meanwhile.
+ * request, and each request's texts and tool names. `hold` keeps the answer to a request, counted from 1, until the promise it gives settles:
+ * cx is at work meanwhile.
  */
 export async function loopbackModel(calls: { name: string; arguments: unknown }[] = [], hold?: (request: number) => Promise<void> | undefined) {
   const texts: string[] = [];
+  const requests: { readonly texts: readonly string[]; readonly tools: readonly string[] }[] = [];
+  const textOf = (content: unknown): string => (typeof content === "string" ? content : (content as { text?: string }[] | undefined ?? []).map((block) => block.text ?? "").join(""));
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", async () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString()) as { model: string; messages: { role: string; content: unknown }[] };
-      const last = body.messages.filter((message) => message.role !== "system").at(-1);
-      const content = last?.content;
-      texts.push(typeof content === "string" ? content : (content as { text?: string }[] | undefined ?? []).map((block) => block.text ?? "").join(""));
+      const body = JSON.parse(Buffer.concat(chunks).toString()) as { model: string; messages: { role: string; content: unknown }[]; tools?: { function: { name: string } }[] };
+      const said = body.messages.filter((message) => message.role !== "system");
+      const last = said.at(-1);
+      texts.push(textOf(last?.content));
+      requests.push({ texts: said.map((message) => textOf(message.content)), tools: (body.tools ?? []).map((tool) => tool.function.name) });
       const chunk = (delta: unknown, finish: string | null) =>
         `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 1, model: body.model, choices: [{ index: 0, delta, finish_reason: finish }], ...(finish === null ? {} : { usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) })}\n\n`;
       await hold?.(texts.length);
@@ -37,6 +41,7 @@ export async function loopbackModel(calls: { name: string; arguments: unknown }[
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
     texts,
+    requests,
     close: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }),
   };
 }
