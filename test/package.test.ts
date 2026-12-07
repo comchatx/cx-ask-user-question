@@ -26,7 +26,7 @@ it("the pinned pi lists the package's skills as its manifest names them, with no
   const { extensions, errors } = loader.getExtensions();
   expect([errors, extensions.flatMap((extension) => [...extension.tools.keys()])]).toEqual([[], ["ask_user_question", "propose", "suggest_plugins"]]);
   expect(diagnostics).toEqual([]);
-  expect(manifest.pi).toEqual({ extensions: ["./dist/extensions"], skills: ["./skills"] });
+  expect(manifest.pi).toEqual({ extensions: ["./dist/extensions"], skills: ["./skills"], prompts: ["./prompts"] });
   // The Plugins page names a package's skills from its `comchatx` field alone.
   expect(skills.map((skill) => skill.name).sort()).toEqual(Object.keys(manifest.comchatx.skills).sort());
   // The description is cx's, as pi reads it; the seller's line is the manifest's own.
@@ -39,6 +39,6 @@ it("ships its built extension, its skills, its README in English and in Chinese 
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8" })) as { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
   const packed = Array.isArray(answer) ? answer : Object.values(answer);
   const skills = walk(join(ROOT, "skills")).map((path) => relative(ROOT, path));
-  expect(packed[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "dist/extensions/ask-user-question.js", ...skills].sort());
-  expect(manifest.files).toEqual(["dist", "skills", "README.zh-CN.md"]);
+  expect(packed[0]!.files.map((file) => file.path).sort()).toEqual(["LICENSE", "README.md", "README.zh-CN.md", "package.json", "dist/extensions/ask-user-question.js", "prompts/listing-brief.md", "prompts/next-push.md", "prompts/promo-plan.md", ...skills].sort());
+  expect(manifest.files).toEqual(["dist", "skills", "prompts", "README.zh-CN.md"]);
 });
