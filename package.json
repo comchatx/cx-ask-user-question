@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-ask-user-question",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "cx asks in the chat with options you can pick.",
   "license": "MIT",
   "author": "ComChatX",
@@ -20,11 +20,15 @@
     ],
     "skills": [
       "./skills"
+    ],
+    "prompts": [
+      "./prompts"
     ]
   },
   "files": [
     "dist",
     "skills",
+    "prompts",
     "README.zh-CN.md"
   ],
   "scripts": {
@@ -69,6 +73,17 @@
           "en": "Tells cx how to ask you and how your answers come back.",
           "zh": "告诉 cx 怎样提问、回答如何传回。"
         }
+      }
+    },
+    "prompts": {
+      "listing-brief": {
+        "zh": "写【商品】的 listing 之前，把要我定的事一次问完"
+      },
+      "next-push": {
+        "zh": "下个月主推哪一款？列几个方案让我选，说清各自的投入和收益"
+      },
+      "promo-plan": {
+        "zh": "规划我的 Prime Day 促销，该我拿主意的地方问我"
       }
     }
   },
