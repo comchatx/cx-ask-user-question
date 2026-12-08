@@ -117,12 +117,13 @@ it("takes a plugin card of a title and one to three npm names, each once, the la
   }
 });
 
-it("sends a plugin card as the page's form, the title as the input's, reads the seller's Install, and says their close or a card none of whose plugins showed to cx", () => {
+it("sends a plugin card as the page's form, the title as the input's, and says to cx the seller's Install, their close, or a card none of whose plugins showed", () => {
   const suggestion = suggestionOf("s1", { title: "For your listings", packages: ["cx-review-lens", "@comchatx/cx-schedule"] });
   expect(suggestion).toEqual({ form: PLUGINS_FORM, ask: "s1", title: "For your listings", packages: ["cx-review-lens", "@comchatx/cx-schedule"] });
   expect(inputOf(suggestion)).toEqual({ title: "For your listings", placeholder: JSON.stringify({ form: PLUGINS_FORM, ask: "s1", packages: ["cx-review-lens", "@comchatx/cx-schedule"] }) });
   const read = (value: string | undefined) => { const answer = addedOf(suggestion, value); return [answer.added, suggestionText(answer)]; };
   expect(addedOf(suggestion, JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }))).toEqual({ added: "@comchatx/cx-schedule", shown: true });
+  expect(read(JSON.stringify({ form: PLUGINS_FORM, added: "@comchatx/cx-schedule" }))).toEqual(["@comchatx/cx-schedule", "The seller installed @comchatx/cx-schedule from your plugin card; it is loaded now."]);
   expect(read(undefined)).toEqual([null, "The seller put the plugin card away without installing any."]);
   expect(read(JSON.stringify({ form: PLUGINS_FORM, added: null }))).toEqual([null, "None of the plugins you named could be shown to the seller."]);
   for (const value of [JSON.stringify({ form: PLUGINS_FORM, added: "pi-web-access" }), JSON.stringify({ form: CONFIRM_FORM, confirmed: true }), "{", ""]) expect(read(value)[0], value).toBeNull();
@@ -133,5 +134,6 @@ it("sends a plugin card as the page's form, the title as the input's, reads the 
 it("tells cx in its skill what suggest_plugins puts in front of the seller and how the answer comes back", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`suggest_plugins` puts one to three plugins, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. The seller's close, or that none of the plugins could be shown, arrives as a later message. Pressing Install does not send you a message or start a turn. If the plugin is installed and loaded, it is available for subsequent messages.");
+  expect(skill).toContain("`suggest_plugins` puts one to three plugins, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
+  expect(skill).not.toContain("Pressing Install does not send you a message");
 });

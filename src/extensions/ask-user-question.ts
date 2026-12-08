@@ -135,12 +135,10 @@ export function addedOf(suggestion: Suggestion, value: string | undefined): { re
   return { added: null, shown: !(added === null) };
 }
 
-/** What cx reads of a plugin card closed, or none of whose plugins showed. An Install is handed to cx as nothing. */
-export const suggestionText = (answer: { readonly shown: boolean }): string =>
-  answer.shown ? "The seller put the plugin card away without installing any." : "None of the plugins you named could be shown to the seller.";
-
-/** An Install on a plugin card: answered, with nothing for cx. */
-const installed = (form: Asked, value: string | undefined): boolean => form.form === PLUGINS_FORM && addedOf(form, value).added !== null;
+/** What cx reads of a plugin card: the seller's Install, which the page sends once that plugin is installed and loaded, their close, or that none showed. */
+export const suggestionText = (answer: { readonly added: string | null; readonly shown: boolean }): string =>
+  answer.added !== null ? `The seller installed ${answer.added} from your plugin card; it is loaded now.`
+    : answer.shown ? "The seller put the plugin card away without installing any." : "None of the plugins you named could be shown to the seller.";
 
 export const proposalOf = (ask: string, params: ProposeParams): Proposal =>
   ({ form: CONFIRM_FORM, ask, title: params.title, ...(params.message === undefined || params.message === "" ? {} : { message: params.message }) });
@@ -211,7 +209,7 @@ async function place(form: Form | Proposal, where: Place, cwd: string): Promise<
 const placed = (file: string): string => `The card is in the seller's Inbox at ${file}. Their answer will arrive as a later message naming the card.`;
 
 type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown };
-/** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. An Install has none. */
+/** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. */
 export type Waiting = { readonly asked: Asked; readonly answered?: { readonly value: string | undefined } };
 /**
  * The askings of the conversation's branch that cx has no answer to, in the order asked. An asking is done when the message that hands
@@ -228,7 +226,7 @@ export function waiting(entries: readonly Entry[]): readonly Waiting[] {
     const was = data?.answered === undefined ? undefined : open.get(data.answered);
     if (was === undefined) continue;
     const value = data?.value ?? undefined;
-    if (installed(was.asked, value)) open.delete(was.asked.ask); else open.set(was.asked.ask, { asked: was.asked, answered: { value } });
+    open.set(was.asked.ask, { asked: was.asked, answered: { value } });
   }
   return [...open.values()];
 }
@@ -261,7 +259,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     void ctx.ui.input(title, placeholder, { timeout: NEVER }).then((value) => {
       if (!live) return;
       pi.appendEntry(KIND, { answered: form.ask, value: value ?? null });
-      if (!installed(form, value)) handOver(form, value);
+      handOver(form, value);
     });
   };
   // The computer was switched off, or pi restarted, with an asking open: a card unanswered is asked again, as the same asking, and an
@@ -303,14 +301,14 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
   });  pi.registerTool({
     name: SUGGEST,
     label: "Suggest plugins to the seller",
-    description: "Put one to three plugins, by their npm names, on one card in the seller's chat, each with its own Install. Nothing is installed unless the seller presses. Returns at once; the seller's close, or that none of the plugins could be shown, arrives later as a message. Pressing Install does not send cx a message or start a turn. If the plugin is installed and loaded, it is available for subsequent messages.",
+    description: "Put one to three plugins, by their npm names, on one card in the seller's chat, each with its own Install. Nothing is installed unless the seller presses. Returns at once; an Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives later as a message.",
     promptSnippet: "Suggest one to three plugins to the seller on one card, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {
       const form = suggestionOf(randomUUID(), params as SuggestParams);
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
-      return { content: [{ type: "text", text: "The plugin card was asked for. A close, or that none of the plugins could be shown, arrives as a later message; an Install arrives as nothing." }], details: { ask: form.ask } };
+      return { content: [{ type: "text", text: "The plugin card was asked for. An Install, once its plugin is installed and loaded, a close, or that none of the plugins could be shown, arrives as a later message." }], details: { ask: form.ask } };
     },
   });
 }
