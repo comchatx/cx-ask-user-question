@@ -134,6 +134,6 @@ it("sends a plugin card as the page's form, the title as the input's, and says t
 it("tells cx in its skill what suggest_plugins puts in front of the seller and how the answer comes back", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`suggest_plugins` puts one to three plugins, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
+  expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
   expect(skill).not.toContain("Pressing Install does not send you a message");
 });
