@@ -301,7 +301,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
   });  pi.registerTool({
     name: SUGGEST,
     label: "Suggest plugins to the seller",
-    description: "Put one to three plugins, by their npm names, on one card in the seller's chat, each with its own Install. Nothing is installed unless the seller presses. Returns at once; an Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives later as a message.",
+    description: "`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. Returns at once; an Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives later as a message.",
     promptSnippet: "Suggest one to three plugins to the seller on one card, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {

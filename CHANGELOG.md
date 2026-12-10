@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- The skill's line and the tool's description for `suggest_plugins` open with what it is: the install card for Plugins-page plugins, one to three on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control. The rest of each is unchanged.
+
 ## 0.2.4
 
 - An Install from a plugin card is handed to cx as every answer is: one message, "The seller installed {name} from your plugin card; it is loaded now.", which starts a turn. The page sends it once that plugin is installed and loaded. An Install recorded but not handed before a stop is handed at the next start. The tool's description and result and the skill say so. The dev pi is 1.8.0.
