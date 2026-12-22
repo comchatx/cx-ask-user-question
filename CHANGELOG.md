@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- `@comchatx/cx-board` is required (`comchatx.builds`): installing 提问卡 installs 看板 with it, since `place` writes a question to a card on the board.
+
 ## 0.2.5
 
 - The skill's line and the tool's description for `suggest_plugins` open with what it is: the install card for Plugins-page plugins, one to three on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control. The rest of each is unchanged. The line pi prints for the tool, its `promptSnippet`, reads "Install card for one to three Plugins-page plugins, answered later" in place of "Suggest one to three plugins to the seller on one card, answered later".

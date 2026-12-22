@@ -37,6 +37,10 @@ it("the pinned pi lists the package's skills as its manifest names them, with no
   expect(manifest.comchatx.skills).toEqual({ "cx-ask-user-question": { about: { en: "Tells cx how to ask you and how your answers come back.", zh: "告诉 cx 怎样提问、回答如何传回。" } } });
 });
 
+it("requires the board, which `place` writes a card to, says why in both languages, and does not name the Inbox", () => {
+  expect((manifest.comchatx as { builds?: unknown }).builds).toEqual([{ on: "@comchatx/cx-board", need: "required", why: { en: "Puts cx's question cards on the board.", zh: "用于在看板上放 cx 的提问卡。" } }]);
+});
+
 it("ships its built extension, its skills, its README in English and in Chinese and its license, and nothing else", () => {
   // npm 12 keys its answer by the package's name; earlier ones answer a list.
   const answer = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8" })) as { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;

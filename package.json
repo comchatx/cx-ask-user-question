@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-ask-user-question",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "cx asks in the chat with options you can pick.",
   "license": "MIT",
   "author": "ComChatX",
@@ -67,6 +67,16 @@
     },
     "section": "extensions",
     "order": 105,
+    "builds": [
+      {
+        "on": "@comchatx/cx-board",
+        "need": "required",
+        "why": {
+          "en": "Puts cx's question cards on the board.",
+          "zh": "用于在看板上放 cx 的提问卡。"
+        }
+      }
+    ],
     "skills": {
       "cx-ask-user-question": {
         "about": {
