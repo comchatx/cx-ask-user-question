@@ -1,6 +1,6 @@
 {
   "name": "@comchatx/cx-ask-user-question",
-  "version": "0.3.0",
+  "version": "0.3.0-next.0",
   "description": "cx asks in the chat with options you can pick.",
   "license": "MIT",
   "author": "ComChatX",

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0
+## 0.3.0-next.0
 
 - `suggest_plugins` takes a `place`, as `ask_user_question` and `propose` do: the install card is written to that file on the seller's board and asked there. When it is answered, closed, or none of its plugins could be shown, the package marks the file.
 - A question or a proposal with a `place` is written by pi's own `write`, so the conversation shows its card. Where something refuses that `write`, cx is told what did, and that nothing was asked.
