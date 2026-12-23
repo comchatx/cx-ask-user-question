@@ -26,4 +26,6 @@ jobs:
       - run: npm test
       - name: The tag names the version being published
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-      - run: npm publish --provenance --access public
+      # A version with a `-` goes out under npm's tag `next`, which no seller is offered; any other as npm does by itself, as `latest`.
+      - run: |
+          npm publish --provenance --access public $(node -p 'require("./package.json").version.includes("-") ? "--tag next" : ""')
