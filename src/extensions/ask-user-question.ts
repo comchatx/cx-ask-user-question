@@ -3,6 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
+/** This package's one skill, by its name in `skills/`. */
+const SKILL = "cx-ask-user-question";
 /** The mark of the ComChatX page's option form: the page draws an input whose placeholder carries it as one card. */
 export const OPTION_FORM = "comchatx.options/1";
 /** The mark of the page's confirm form: one thing proposed, drawn as the yes-or-no card. */
@@ -231,7 +233,15 @@ export function waiting(entries: readonly Entry[]): readonly Waiting[] {
   return [...open.values()];
 }
 
+/**
+ * In a helper's pi, which cx Helpers starts with `PI_SUBAGENT_CHILD=1`, no tool is registered and the skill on them is not listed: no
+ * page draws a card a helper asks for, so the question would reach nobody. A helper asks cx, and cx asks the seller.
+ */
 export default function askUserQuestion(pi: ExtensionAPI): void {
+  if (process.env["PI_SUBAGENT_CHILD"] === "1") {
+    pi.on("before_agent_start", ({ systemPromptOptions: given }) => { given.skills = given.skills.filter(({ name }) => name !== SKILL); });
+    return;
+  }
   // pi ends this runtime on a reload and on a session's replacement; an answer to a dialog it asked then is the old session's, and ends here.
   let live = true;
   pi.on("session_shutdown", () => { live = false; });

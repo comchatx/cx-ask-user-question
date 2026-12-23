@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- A helper no longer has `ask_user_question`, `propose` and `suggest_plugins`, nor the skill on them. The seller never saw a card a helper asked for, and the helper was told that they had been asked. A helper asks cx, which asks the seller.
+
 ## 0.2.5
 
 - The skill's line and the tool's description for `suggest_plugins` open with what it is: the install card for Plugins-page plugins, one to three on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control. The rest of each is unchanged. The line pi prints for the tool, its `promptSnippet`, reads "Install card for one to three Plugins-page plugins, answered later" in place of "Suggest one to three plugins to the seller on one card, answered later".

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import { expect, it } from "vitest";
-import { BOUNDS, CONFIRM_FORM, cardOf, NEVER, OPTION_FORM, PARAMETERS, PLUGINS_FORM, PROPOSE, PROPOSE_BOUNDS, PROPOSE_PARAMETERS, SUGGEST, SUGGEST_BOUNDS, SUGGEST_PARAMETERS, TOOL, addedOf, answerText, answersOf, confirmedOf, formOf, inputOf, proposalOf, proposalText, suggestionOf, suggestionText, waiting, type Params } from "../src/extensions/ask-user-question.js";
+import { expect, it, vi } from "vitest";
+import askUserQuestion, { BOUNDS, CONFIRM_FORM, cardOf, NEVER, OPTION_FORM, PARAMETERS, PLUGINS_FORM, PROPOSE, PROPOSE_BOUNDS, PROPOSE_PARAMETERS, SUGGEST, SUGGEST_BOUNDS, SUGGEST_PARAMETERS, TOOL, addedOf, answerText, answersOf, confirmedOf, formOf, inputOf, proposalOf, proposalText, suggestionOf, suggestionText, waiting, type Params } from "../src/extensions/ask-user-question.js";
 
 const tool = { name: TOOL, description: "", parameters: PARAMETERS as never };
 const valid = (args: unknown): unknown => validateToolArguments(tool, { type: "toolCall", id: "c", name: TOOL, arguments: args as never });
@@ -136,4 +136,19 @@ it("tells cx in its skill what suggest_plugins puts in front of the seller and h
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
   expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
   expect(skill).not.toContain("Pressing Install does not send you a message");
+});
+
+it("registers its three tools for cx; a helper's pi, where no page draws a card, has none of them, and its list of skills leaves this one out alone", () => {
+  const loadedIn = (child: string | undefined) => {
+    const registerTool = vi.fn(), handlers = new Map<string, (event: unknown) => unknown>();
+    vi.stubEnv("PI_SUBAGENT_CHILD", child);
+    try { askUserQuestion({ registerTool, on: (name: string, handler: (event: unknown) => unknown) => handlers.set(name, handler) } as never); } finally { vi.unstubAllEnvs(); }
+    return { tools: registerTool.mock.calls.map(([one]) => (one as { name: string }).name), handlers };
+  };
+  const cx = loadedIn(undefined), helper = loadedIn("1");
+  expect([cx.tools, [...cx.handlers.keys()]]).toEqual([[TOOL, PROPOSE, SUGGEST], ["session_shutdown", "session_start"]]);
+  expect([helper.tools, [...helper.handlers.keys()]]).toEqual([[], ["before_agent_start"]]);
+  const systemPromptOptions = { skills: [{ name: "cx-board" }, { name: "cx-ask-user-question" }] };
+  expect(helper.handlers.get("before_agent_start")!({ systemPromptOptions })).toBeUndefined();
+  expect(systemPromptOptions.skills).toEqual([{ name: "cx-board" }]);
 });
