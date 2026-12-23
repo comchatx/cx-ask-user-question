@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
-import { KIND, NEVER, PLUGINS_FORM, SUGGEST, suggestionOf, waiting } from "../src/extensions/ask-user-question.js";
+import { endedCard, KIND, NEVER, PLUGINS_FORM, SUGGEST, suggestionOf, waiting } from "../src/extensions/ask-user-question.js";
 import { agentFiles, loopbackModel, RpcPi } from "./rpc.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -19,7 +19,7 @@ const RESULT = "The plugin card was asked for. An Install, once its plugin is in
 
 /** pi's agent directory and tenant for a loopback model that makes `calls`, with this package listed in the tenant. */
 async function world(calls: { name: string; arguments: unknown }[]) {
-  const home = mkdtempSync(join(tmpdir(), "cx-suggest-"));
+  const home = mkdtempSync(join(realpathSync(tmpdir()), "cx-suggest-"));
   stops.push(() => rmSync(home, { recursive: true, force: true }));
   const agentDir = join(home, "agent");
   const cwd = join(home, "tenant");
@@ -39,7 +39,7 @@ async function world(calls: { name: string; arguments: unknown }[]) {
   };
   const records = (): Message[] => entries().filter((entry) => entry["type"] === "custom_message" && entry["customType"] === KIND);
   const customs = (): Message[] => entries().filter((entry) => entry["type"] === "custom" && entry["customType"] === KIND);
-  return { model, start, records, customs };
+  return { cwd, model, start, records, customs };
 }
 
 const nth = (pi: RpcPi, count: number): Promise<Message> => pi.when((message) => isInput(message) && pi.heard.filter(isInput).indexOf(message) === count - 1);
@@ -80,7 +80,7 @@ it("in pi's RPC mode a plugin card returns at once and waits as the page's form;
   expect(records().map((entry) => entry["details"])).toEqual([
     { form: PLUGINS_FORM, ask: form.ask, title: "For your listings", packages: PACKAGES, added: "@comchatx/cx-schedule" },
     { form: PLUGINS_FORM, ask: asks[0], title: "For your listings", packages: PACKAGES, added: null },
-    { form: PLUGINS_FORM, ask: asks[1], title: "For your listings", packages: PACKAGES, added: null },
+    { form: PLUGINS_FORM, ask: asks[1], title: "For your listings", packages: PACKAGES, added: null, shown: false },
   ]);
 }, 90_000);
 
@@ -136,3 +136,49 @@ it("in pi's RPC mode a fourth name, or a name given twice, is refused by the too
   expect(ended.map((one) => [one["toolName"], one["isError"]])).toEqual([[SUGGEST, true], [SUGGEST, true], [SUGGEST, false]]);
   expect(pi.heard.filter(isInput).map((one) => (JSON.parse(String(one["placeholder"])) as { packages: string[] }).packages)).toEqual([[...PACKAGES, "pi-web-access"]]);
 }, 90_000);
+
+it("puts a plugin card on a file of the seller's board, asks it there, and marks that file with how it ended, once and also after a restart", async () => {
+  const at = (n: number) => ({ name: SUGGEST, arguments: { title: "For your listings", packages: PACKAGES, place: { file: `board/main/inbox/${n}.md`, level: 2 } } });
+  const { cwd, model, start, records } = await world([at(1), at(2), at(3)]);
+  const file = (n: number): string => join(cwd, "board", "main", "inbox", `${n}.md`), read = (n: number): string => readFileSync(file(n), "utf8");
+  const first = start();
+  for (const [n, value] of [[1, JSON.stringify({ form: PLUGINS_FORM, added: PACKAGES[1] })], [2, JSON.stringify({ form: PLUGINS_FORM, added: null })]] as const) {
+    const settled = first.settled();
+    await first.send({ type: "prompt", message: `Ask ${n}` });
+    const dialog = await nth(first, n);
+    await settled;
+    const form = JSON.parse(dialog["placeholder"] as string) as { ask: string };
+    expect(form).toMatchObject({ form: PLUGINS_FORM, packages: PACKAGES, card: file(n) });
+    expect(read(n)).toBe(`---\ntitle: "For your listings"\nasks: true\nlevel: 2\nquestions: ${JSON.stringify({ form: PLUGINS_FORM, ask: form.ask, title: "For your listings", packages: PACKAGES })}\n---\n`);
+    const told = first.settled();
+    first.write({ type: "extension_ui_response", id: dialog["id"], value });
+    await told;
+  }
+  expect(read(1)).toMatch(/\nwritten: [\dTZ:.-]+\ndone: answered\ndoneAt: [\dTZ:.-]+\n---\n$/);
+  expect(read(2)).toContain("\ndone: unanswered\n");
+  const settled = first.settled();
+  await first.send({ type: "prompt", message: "Ask 3" });
+  await nth(first, 3);
+  await settled;
+  await first.stop();
+  const second = start(["--continue"]);
+  const again = await nth(second, 1);
+  expect(JSON.parse(again["placeholder"] as string)).toMatchObject({ card: file(3) });
+  const told = second.settled();
+  second.write({ type: "extension_ui_response", id: again["id"], cancelled: true });
+  await told;
+  expect(read(3)).toContain("\ndone: dismissed\n");
+  const details = records().map((one) => one["details"] as Message);
+  expect(details.map((one) => [one["card"], one["added"], one["shown"]])).toEqual([[file(1), PACKAGES[1], undefined], [file(2), null, false], [file(3), null, undefined]]);
+  expect(model.texts.filter((text) => text.startsWith("The plugin card is in the seller's Inbox at "))).toHaveLength(3);
+}, 60_000);
+
+it("marks only the card of its own asking, and one with no end yet, every other line and byte as it was", () => {
+  const at = new Date("2026-12-23T13:00:00.000Z"), wrote = new Date("2026-12-23T12:00:00.000Z");
+  const card = '---\ntitle: "T"\nquestions: {"ask":"a1"}\n---\n\nWhy these two.\n\n---\ndone: no\n';
+  expect(endedCard(card, "a1", "answered", wrote, at)).toBe(card.replace('"a1"}\n', '"a1"}\nwritten: 2026-12-23T12:00:00.000Z\ndone: answered\ndoneAt: 2026-12-23T13:00:00.000Z\n'));
+  const moved = card.replace("\n---\n", "\nwritten: 2026-12-22T00:00:00.000Z\n---\n");
+  expect(endedCard(moved, "a1", "answered", wrote, at)).not.toContain("T12:00:00");
+  expect(endedCard(card, "a2", "answered", wrote, at)).toBeUndefined();
+  expect(endedCard(endedCard(card, "a1", "answered", wrote, at)!, "a1", "dismissed", wrote, at)).toBeUndefined();
+});
