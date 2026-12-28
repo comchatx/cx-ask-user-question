@@ -6,6 +6,10 @@
 - A question or a proposal with a `place` is written by pi's own `write`, so the conversation shows its card. Where something refuses that `write`, cx is told what did, and that nothing was asked.
 - A card's file holds what is asked once, in `questions`. The same words are no longer repeated under its head.
 
+## 0.2.7
+
+- `/reload` runs a newer version's code. pi kept the old one until it was started again.
+
 ## 0.2.6
 
 - A helper no longer has `ask_user_question`, `propose` and `suggest_plugins`, nor the skill on them. The seller never saw a card a helper asked for, and the helper was told that they had been asked. A helper asks cx, which asks the seller.
