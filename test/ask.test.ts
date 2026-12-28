@@ -98,7 +98,7 @@ it("takes a place of a Markdown file and a level of 1 to 3 on both tools, and re
 it("tells cx in its skill that place, on all three tools, writes the card on the seller's board", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("Where the seller has the Inbox, the card stands there by itself, and the chat keeps one line for it; else it stands in the chat. `place: { file }`, on all three, writes it to another file on the seller's board");
+  expect(skill).toContain("A card can stand in the seller's Inbox or in the chat; the tool's result says where. `place: { file }`, on all three, writes it to that file on the seller's board");
 });
 
 const suggestTool = { name: SUGGEST, description: "", parameters: SUGGEST_PARAMETERS as never };

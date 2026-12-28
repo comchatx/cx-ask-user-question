@@ -170,7 +170,7 @@ it("puts a plugin card on a file of the seller's board, asks it there, and marks
   expect(read(3)).toContain("\ndone: dismissed\n");
   const details = records().map((one) => one["details"] as Message);
   expect(details.map((one) => [one["card"], one["added"], one["shown"]])).toEqual([[file(1), PACKAGES[1], undefined], [file(2), null, false], [file(3), null, undefined]]);
-  expect(model.texts.filter((text) => text.startsWith("The plugin card is in the seller's Inbox at "))).toHaveLength(3);
+  expect(model.texts.filter((text) => text.startsWith("The plugin card is on the board at "))).toHaveLength(3);
 }, 60_000);
 
 it("marks only the card of its own asking, and one with no end yet, every other line and byte as it was", () => {

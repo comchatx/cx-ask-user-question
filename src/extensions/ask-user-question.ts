@@ -41,7 +41,7 @@ export const PLACE = {
     file: { type: "string", minLength: 4, pattern: "\\.md$", description: "The card's file on the seller's board, as /tenant/board/<board>/<tab>/<name>.md. The card is written at that path and replaces a file already there." },
     level: { type: "integer", enum: [1, 2, 3], description: "How urgent the card is: 1 routine, 2 urgent, 3 very urgent." },
   },
-  description: "Write the card to this file on the seller's board. Without it, the card goes to the seller's Inbox where there is one, else to the chat.",
+  description: "Write the card to this file on the seller's board. Without it, the card can stand in the seller's Inbox or in the chat.",
 } as const;
 
 export const PROPOSE_PARAMETERS = {
@@ -225,7 +225,7 @@ function endCard(form: Suggestion, answer: ReturnType<typeof addedOf>): void {
     if (text !== undefined) writeFileSync(form.card, text);
   } catch { /* gone */ }
 }
-const placed = (file: string): string => `The card is in the seller's Inbox at ${file}. Their answer will arrive as a later message naming the card.`;
+const placed = (file: string): string => `The card is on the board at ${file}. Their answer will arrive as a later message naming the card.`;
 
 type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown };
 /** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. */
@@ -340,7 +340,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
       if (file !== undefined) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, cardOf(form, where!.level)); }
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
-      return { content: [{ type: "text", text: `${file === undefined ? "The plugin card was asked for." : `The plugin card is in the seller's Inbox at ${file}.`} An Install, once its plugin is installed and loaded, a close, or that none of the plugins could be shown, arrives as a later message.` }], details: { ask: form.ask, ...(file === undefined ? {} : { file }) } };
+      return { content: [{ type: "text", text: `${file === undefined ? "The plugin card was asked for." : `The plugin card is on the board at ${file}.`} An Install, once its plugin is installed and loaded, a close, or that none of the plugins could be shown, arrives as a later message.` }], details: { ask: form.ask, ...(file === undefined ? {} : { file }) } };
     },
   });
 }
