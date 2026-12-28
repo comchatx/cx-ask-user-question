@@ -60,7 +60,12 @@ it("in pi's RPC mode the tool returns at once, the form waits with pi's longest 
     details: { form: OPTION_FORM, ask: form.ask, questions: [{ words: "How should this lot ship?" }], answers: [{ chosen: ["By air"], own: "200 first" }] } });
 }, 60_000);
 
-it("in pi's RPC mode a proposal returns at once, waits with pi's longest timeout as the confirm form, and the seller's No reaches the session as the seller's", async () => {
+it.each([
+  { how: "the seller's No reaches the session as the seller's", reply: { value: JSON.stringify({ form: CONFIRM_FORM, confirmed: false }) }, text: "The seller answered No to your proposal: Export this plan to Excel?",
+    record: { form: CONFIRM_FORM, title: "Export this plan to Excel?", confirmed: false } },
+  { how: "a card closed without an answer reaches it as closed, not as a No", reply: { cancelled: true }, text: "The seller closed your proposal without answering it: Export this plan to Excel?",
+    record: { form: OPTION_FORM, questions: [{ words: "Export this plan to Excel?" }], answers: [null] } },
+])("in pi's RPC mode a proposal returns at once, waits with pi's longest timeout as the confirm form, and $how", async ({ reply, text, record }) => {
   const home = mkdtempSync(join(tmpdir(), "cx-propose-"));
   stops.push(() => rmSync(home, { recursive: true, force: true }));
   const agentDir = join(home, "agent");
@@ -84,14 +89,14 @@ it("in pi's RPC mode a proposal returns at once, waits with pi's longest timeout
   const form = JSON.parse(String(asked["placeholder"])) as { form: string; ask: string };
   expect([asked["title"], asked["timeout"], form]).toEqual(["Export this plan to Excel?", NEVER, { form: CONFIRM_FORM, ask: form.ask, title: "Export this plan to Excel?", message: "One sheet, 12 rows." }]);
   const answered = pi.settled();
-  pi.write({ type: "extension_ui_response", id: asked["id"], value: JSON.stringify({ form: CONFIRM_FORM, confirmed: false }) });
+  pi.write({ type: "extension_ui_response", id: asked["id"], ...reply });
   await answered;
-  expect(model.texts.at(-1)).toBe("The seller answered No to your proposal: Export this plan to Excel?");
+  expect(model.texts.at(-1)).toBe(text);
   const sessions = join(agentDir, "sessions");
   const file = readdirSync(sessions, { recursive: true, encoding: "utf8" }).find((name) => name.endsWith(".jsonl"))!;
   const entries = readFileSync(join(sessions, file), "utf8").trim().split("\n").map((line) => JSON.parse(line) as Message);
   expect(entries.find((entry) => entry["type"] === "custom_message" && entry["customType"] === KIND)).toMatchObject({ display: true,
-    details: { form: CONFIRM_FORM, ask: form.ask, title: "Export this plan to Excel?", confirmed: false } });
+    details: { ask: form.ask, ...record } });
 }, 60_000);
 
 

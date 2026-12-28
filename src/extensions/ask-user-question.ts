@@ -147,15 +147,16 @@ export const suggestionText = (answer: { readonly added: string | null; readonly
 export const proposalOf = (ask: string, params: ProposeParams): Proposal =>
   ({ form: CONFIRM_FORM, ask, title: params.title, ...(params.message === undefined || params.message === "" ? {} : { message: params.message }) });
 
-/** The seller's 是 or 否, as the page sends it; anything else reads as pi reads a closed confirm, a no. */
-export function confirmedOf(value: string | undefined): boolean {
+/** The seller's 是 or 否, as the page sends it; undefined where the card was closed without either. */
+export function confirmedOf(value: string | undefined): boolean | undefined {
   let read: unknown;
   try { read = value === undefined ? undefined : JSON.parse(value); } catch { read = undefined; }
-  return typeof read === "object" && read !== null && (read as { form?: unknown }).form === CONFIRM_FORM && (read as { confirmed?: unknown }).confirmed === true;
+  const confirmed = typeof read === "object" && read !== null && (read as { form?: unknown }).form === CONFIRM_FORM ? (read as { confirmed?: unknown }).confirmed : undefined;
+  return typeof confirmed === "boolean" ? confirmed : undefined;
 }
 
 /** What cx reads of a proposal answered. */
-export const proposalText = (proposal: Proposal, confirmed: boolean): string => `The seller answered ${confirmed ? "Yes" : "No"} to your proposal: ${proposal.title}`;
+export const proposalText = (proposal: Proposal, confirmed: boolean | undefined): string => confirmed === undefined ? `The seller closed your proposal without answering it: ${proposal.title}` : `The seller answered ${confirmed ? "Yes" : "No"} to your proposal: ${proposal.title}`;
 
 export function formOf(ask: string, params: Params): Form {
   return {
@@ -272,7 +273,9 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     }
     if (form.form === CONFIRM_FORM) {
       const confirmed = confirmedOf(value);
-      pi.sendMessage({ customType: KIND, content: proposalText(form, confirmed), display: true, details: { form: CONFIRM_FORM, ask: form.ask, title: form.title, confirmed } }, { triggerTurn: true });
+      // The page's confirm record holds a yes or a no alone; a closed one is recorded as a question left unanswered, which the page draws as such.
+      const details = confirmed === undefined ? { form: OPTION_FORM, ask: form.ask, questions: [{ words: form.title }], answers: [null] } : { form: CONFIRM_FORM, ask: form.ask, title: form.title, confirmed };
+      pi.sendMessage({ customType: KIND, content: proposalText(form, confirmed), display: true, details }, { triggerTurn: true });
       return;
     }
     const answers = answersOf(form, value);

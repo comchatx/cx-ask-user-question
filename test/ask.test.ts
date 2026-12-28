@@ -69,9 +69,9 @@ it("bounds a proposal so that the largest the schema passes, every character at 
 it("writes a proposal as the page's confirm form, reads the seller's 是 or 否, and says it to cx", () => {
   expect([proposalOf("p1", { title: "Export this plan?", message: "" }), proposalOf("p2", { title: "Export?", message: "One sheet." })]).toEqual([
     { form: CONFIRM_FORM, ask: "p1", title: "Export this plan?" }, { form: CONFIRM_FORM, ask: "p2", title: "Export?", message: "One sheet." }]);
-  expect([confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: true })), confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: false })), confirmedOf(undefined), confirmedOf("{")]).toEqual([true, false, false, false]);
+  expect([confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: true })), confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: false })), confirmedOf(undefined), confirmedOf("{")]).toEqual([true, false, undefined, undefined]);
   const proposal = proposalOf("p1", { title: "Export this plan?" });
-  expect([proposalText(proposal, true), proposalText(proposal, false)]).toEqual(["The seller answered Yes to your proposal: Export this plan?", "The seller answered No to your proposal: Export this plan?"]);
+  expect([proposalText(proposal, true), proposalText(proposal, false), proposalText(proposal, undefined)]).toEqual(["The seller answered Yes to your proposal: Export this plan?", "The seller answered No to your proposal: Export this plan?", "The seller closed your proposal without answering it: Export this plan?"]);
   const entry = (data: unknown) => ({ type: "custom", customType: "cx-ask-user-question", data });
   const handed = { type: "custom_message", customType: "cx-ask-user-question", details: { form: OPTION_FORM, ask: "a1" } };
   expect(waiting([entry({ asked: proposal }), entry({ asked: formOf("a1", { questions: [{ question: "How?", options: [{ label: "x" }] }] }) }), entry({ answered: "a1", value: null }), handed])).toEqual([{ asked: proposal }]);
