@@ -41,7 +41,7 @@ export const PLACE = {
     file: { type: "string", minLength: 4, pattern: "\\.md$", description: "The card's file on the seller's board, as /tenant/board/<board>/<tab>/<name>.md. The card is written at that path and replaces a file already there." },
     level: { type: "integer", enum: [1, 2, 3], description: "How urgent the card is: 1 routine, 2 urgent, 3 very urgent." },
   },
-  description: "Write the asking as a card to this file on the seller's board instead of the chat.",
+  description: "Write the card to this file on the seller's board. Without it, the card goes to the seller's Inbox where there is one, else to the chat.",
 } as const;
 
 export const PROPOSE_PARAMETERS = {
@@ -330,7 +330,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
   pi.registerTool({
     name: SUGGEST,
     label: "Suggest plugins to the seller",
-    description: "`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. Returns at once; an Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives later as a message.",
+    description: "`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. Returns at once; an Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives later as a message.",
     promptSnippet: "Install card for one to three Plugins-page plugins, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {

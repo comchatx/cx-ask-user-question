@@ -98,7 +98,7 @@ it("takes a place of a Markdown file and a level of 1 to 3 on both tools, and re
 it("tells cx in its skill that place, on all three tools, writes the card on the seller's board", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`place: { file }`, on all three, writes the card to that file on the seller's board");
+  expect(skill).toContain("Where the seller has the Inbox, the card stands there by itself, and the chat keeps one line for it; else it stands in the chat. `place: { file }`, on all three, writes it to another file on the seller's board");
 });
 
 const suggestTool = { name: SUGGEST, description: "", parameters: SUGGEST_PARAMETERS as never };
@@ -134,7 +134,7 @@ it("sends a plugin card as the page's form, the title as the input's, and says t
 it("tells cx in its skill what suggest_plugins puts in front of the seller and how the answer comes back", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
+  expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
   expect(skill).not.toContain("Pressing Install does not send you a message");
 });
 
