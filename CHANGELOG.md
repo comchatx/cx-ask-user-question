@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- `suggest_plugins` takes a `place`, as `ask_user_question` and `propose` do: the install card is written to that file on the seller's board and asked there. When it is answered, closed, or none of its plugins could be shown, the package marks the file.
+- A question or a proposal with a `place` is written by pi's own `write`, so the conversation shows its card. Where something refuses that `write`, cx is told what did, and that nothing was asked.
+- A card's file holds what is asked once, in `questions`. The same words are no longer repeated under its head.
+- A yes-or-no card closed without an answer reaches cx as closed. Until now cx read it as the seller's No.
+- cx is told that a card can stand in the Inbox or in the chat, and that a card with a file is on the board, whichever tab holds it. The Inbox gives a card its file by itself from 0.13.0.
+
 ## 0.2.7
 
 - `/reload` runs a newer version's code. pi kept the old one until it was started again.

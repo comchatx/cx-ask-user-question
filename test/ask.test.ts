@@ -69,9 +69,9 @@ it("bounds a proposal so that the largest the schema passes, every character at 
 it("writes a proposal as the page's confirm form, reads the seller's 是 or 否, and says it to cx", () => {
   expect([proposalOf("p1", { title: "Export this plan?", message: "" }), proposalOf("p2", { title: "Export?", message: "One sheet." })]).toEqual([
     { form: CONFIRM_FORM, ask: "p1", title: "Export this plan?" }, { form: CONFIRM_FORM, ask: "p2", title: "Export?", message: "One sheet." }]);
-  expect([confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: true })), confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: false })), confirmedOf(undefined), confirmedOf("{")]).toEqual([true, false, false, false]);
+  expect([confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: true })), confirmedOf(JSON.stringify({ form: CONFIRM_FORM, confirmed: false })), confirmedOf(undefined), confirmedOf("{")]).toEqual([true, false, undefined, undefined]);
   const proposal = proposalOf("p1", { title: "Export this plan?" });
-  expect([proposalText(proposal, true), proposalText(proposal, false)]).toEqual(["The seller answered Yes to your proposal: Export this plan?", "The seller answered No to your proposal: Export this plan?"]);
+  expect([proposalText(proposal, true), proposalText(proposal, false), proposalText(proposal, undefined)]).toEqual(["The seller answered Yes to your proposal: Export this plan?", "The seller answered No to your proposal: Export this plan?", "The seller closed your proposal without answering it: Export this plan?"]);
   const entry = (data: unknown) => ({ type: "custom", customType: "cx-ask-user-question", data });
   const handed = { type: "custom_message", customType: "cx-ask-user-question", details: { form: OPTION_FORM, ask: "a1" } };
   expect(waiting([entry({ asked: proposal }), entry({ asked: formOf("a1", { questions: [{ question: "How?", options: [{ label: "x" }] }] }) }), entry({ answered: "a1", value: null }), handed])).toEqual([{ asked: proposal }]);
@@ -80,9 +80,9 @@ it("writes a proposal as the page's confirm form, reads the seller's 是 or 否,
 
 it("writes an asking as a board card: its title, asks, level where given, the form as one line of JSON in questions, and the questions and options in words", () => {
   const form = formOf("a1", { questions: [{ question: "How?", options: [{ label: "By sea", description: "35 days" }, { label: "By air" }] }, { question: "Colours?", multiSelect: true, options: [{ label: "Blue" }] }] });
-  expect(cardOf(form, 2)).toBe(`---\ntitle: "How?"\nasks: true\nlevel: 2\nquestions: ${JSON.stringify(form)}\n---\n\nHow?\n- By sea: 35 days\n- By air\n\nColours?\n- Blue\n`);
+  expect(cardOf(form, 2)).toBe(`---\ntitle: "How?"\nasks: true\nlevel: 2\nquestions: ${JSON.stringify(form)}\n---\n`);
   const proposal = proposalOf("p1", { title: "Export \"this\" plan?", message: "One sheet." });
-  expect(cardOf(proposal, undefined)).toBe(`---\ntitle: "Export \\"this\\" plan?"\nasks: true\nquestions: ${JSON.stringify(proposal)}\n---\n\nExport "this" plan?\n\nOne sheet.\n`);
+  expect(cardOf(proposal, undefined)).toBe(`---\ntitle: "Export \\"this\\" plan?"\nasks: true\nquestions: ${JSON.stringify(proposal)}\n---\n`);
 });
 
 it("takes a place of a Markdown file and a level of 1 to 3 on both tools, and refuses any other", () => {
@@ -95,10 +95,10 @@ it("takes a place of a Markdown file and a level of 1 to 3 on both tools, and re
   }
 });
 
-it("tells cx in its skill that place writes the card on the seller's board instead of the chat", async () => {
+it("tells cx in its skill that place, on all three tools, writes the card on the seller's board", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`place: { file }`, on `ask_user_question` and `propose` only, writes the card to that file on the seller's board instead of the chat");
+  expect(skill).toContain("A card can stand in the seller's Inbox or in the chat; the tool's result says where. `place: { file }`, on all three, writes it to that file on the seller's board");
 });
 
 const suggestTool = { name: SUGGEST, description: "", parameters: SUGGEST_PARAMETERS as never };
@@ -112,7 +112,7 @@ it("takes a plugin card of a title and one to three npm names, each once, the la
   expect(Buffer.byteLength(JSON.stringify({ form: "ui_request", id: randomUUID(), method: "input", title, placeholder, timeout: NEVER }))).toBeLessThan(HELD_BODY_BYTES);
   expect(validSuggestion({ title: "For your listings", packages: ["@comchatx/cx-schedule", "pi-web-access"] })).toEqual({ title: "For your listings", packages: ["@comchatx/cx-schedule", "pi-web-access"] });
   for (const args of [{ packages: ["a"] }, { title: "", packages: ["a"] }, { title: "x".repeat(SUGGEST_BOUNDS.title + 1), packages: ["a"] }, { title: "x" }, { title: "x", packages: [] },
-    { title: "x", packages: ["a", "b", "c", "d"] }, { title: "x", packages: ["a", "a"] }, { title: "x", packages: ["Upper"] }, { title: "x", packages: ["a b"] }, { title: "x", packages: ["a"], place: { file: "/tenant/board/a/b/c.md" } }]) {
+    { title: "x", packages: ["a", "b", "c", "d"] }, { title: "x", packages: ["a", "a"] }, { title: "x", packages: ["Upper"] }, { title: "x", packages: ["a b"] }, { title: "x", packages: ["a"], place: { file: "/tenant/board/a/b/c.txt" } }]) {
     expect(() => validSuggestion(args), JSON.stringify(args).slice(0, 60)).toThrow();
   }
 });
@@ -134,7 +134,7 @@ it("sends a plugin card as the page's form, the title as the input's, and says t
 it("tells cx in its skill what suggest_plugins puts in front of the seller and how the answer comes back", async () => {
   const { readFileSync } = await import("node:fs");
   const skill = readFileSync(new URL("../skills/cx-ask-user-question/SKILL.md", import.meta.url), "utf8");
-  expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card in the seller's chat, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
+  expect(skill).toContain("`suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. It returns at once. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.");
   expect(skill).not.toContain("Pressing Install does not send you a message");
 });
 
