@@ -342,10 +342,11 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     promptSnippet: "Install card for one to three Plugins-page plugins, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {
-      // The same plugins asked for again while their card waits: the seller has that one card, and no second one is made.
+      // The same plugins asked for again while their card waits: the seller has that one card, and no second one is made. The result
+      // names no asking in its `details`: the Inbox puts the words of a turn on the card a result there names, and this card has its own.
       const names = (packages: readonly string[]): string => [...packages].sort().join(" ");
       const open = waiting(ctx.sessionManager.getBranch()).find((one) => one.answered === undefined && one.asked.form === PLUGINS_FORM && names(one.asked.packages) === names((params as SuggestParams).packages) && stands(one.asked))?.asked as Suggestion | undefined;
-      if (open !== undefined) return { content: [{ type: "text", text: `The seller already has a card for the same plugins, not answered yet${open.card === undefined ? "" : `, on the board at ${open.card}`}.` }], details: { ask: open.ask, ...(open.card === undefined ? {} : { file: open.card }) } };
+      if (open !== undefined) return { content: [{ type: "text", text: `The seller already has a card for the same plugins, not answered yet${open.card === undefined ? "" : `, on the board at ${open.card}`}.` }], details: {} };
       const where = (params as SuggestParams).place;
       const file = where === undefined ? undefined : resolve(ctx.cwd, where.file);
       const form = suggestionOf(randomUUID(), params as SuggestParams, file);

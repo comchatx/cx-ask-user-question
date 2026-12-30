@@ -181,9 +181,18 @@ it("the same plugins asked for again while their card waits make no second card;
   const there = (): boolean[] => [1, 2, 3, 4, 5].map((n) => existsSync(join(cwd, at(n))));
   const pi = start();
   const ask = async (): Promise<void> => { const settled = pi.settled(); await pi.send({ type: "prompt", message: "Remind me every day" }); await settled; };
-  for (let n = 1; n <= 3; n += 1) await ask();
+  await ask();
+  // The words cx ended the turn with stand on the card, as the Inbox puts them there.
+  writeFileSync(join(cwd, at(1)), `${readFileSync(join(cwd, at(1)), "utf8")}\nWhy these two.\n`);
+  const card = readFileSync(join(cwd, at(1)), "utf8");
+  await ask();
+  expect(readFileSync(join(cwd, at(1)), "utf8")).toBe(card);
+  expect(pi.heard.filter(isInput)).toHaveLength(1);
+  await ask();
   expect(there()).toEqual([true, false, true, false, false]);
-  const told = pi.heard.filter((message) => message["type"] === "tool_execution_end")[1]!["result"] as { content: { text: string }[] };
+  const told = pi.heard.filter((message) => message["type"] === "tool_execution_end")[1]!["result"] as { content: { text: string }[]; details: unknown };
+  // `{ ask, file }` there says "asked on this card just now": the Inbox would put this turn's words over the first ones.
+  expect(told.details).toEqual({});
   expect(told.content[0]!.text).toBe(`The seller already has a card for the same plugins, not answered yet, on the board at ${join(cwd, at(1))}.`);
   rmSync(join(cwd, at(1)));
   await ask();
