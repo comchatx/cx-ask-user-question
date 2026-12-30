@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -138,7 +138,8 @@ it("in pi's RPC mode a fourth name, or a name given twice, is refused by the too
 }, 90_000);
 
 it("puts a plugin card on a file of the seller's board, asks it there, and marks that file with how it ended, once and also after a restart", async () => {
-  const at = (n: number) => ({ name: SUGGEST, arguments: { title: "For your listings", packages: PACKAGES, place: { file: `board/main/inbox/${n}.md`, level: 2 } } });
+  // The third is asked while the second waits, so it names other plugins: the same ones would make no card.
+  const at = (n: number) => ({ name: SUGGEST, arguments: { title: "For your listings", packages: n === 3 ? PACKAGES.slice(0, 1) : PACKAGES, place: { file: `board/main/inbox/${n}.md`, level: 2 } } });
   const { cwd, model, start, records } = await world([at(1), at(2), at(3)]);
   const file = (n: number): string => join(cwd, "board", "main", "inbox", `${n}.md`), read = (n: number): string => readFileSync(file(n), "utf8");
   const first = start();
@@ -172,6 +173,28 @@ it("puts a plugin card on a file of the seller's board, asks it there, and marks
   expect(details.map((one) => [one["card"], one["added"], one["shown"]])).toEqual([[file(1), PACKAGES[1], undefined], [file(2), null, false], [file(3), null, undefined]]);
   expect(model.texts.filter((text) => text.startsWith("The plugin card is on the board at "))).toHaveLength(3);
 }, 60_000);
+
+it("the same plugins asked for again while their card waits make no second card; another plugin, or a card whose file is gone, is asked for", async () => {
+  const at = (n: number): string => `board/p1/inbox/again-${n}.md`;
+  const call = (n: number, packages: readonly string[]) => ({ name: SUGGEST, arguments: { title: `Card ${n}`, packages, place: { file: at(n) } } });
+  const { cwd, start, customs } = await world([call(1, PACKAGES), call(2, [...PACKAGES].reverse()), call(3, PACKAGES.slice(0, 1)), call(4, PACKAGES), call(5, PACKAGES)]);
+  const there = (): boolean[] => [1, 2, 3, 4, 5].map((n) => existsSync(join(cwd, at(n))));
+  const pi = start();
+  const ask = async (): Promise<void> => { const settled = pi.settled(); await pi.send({ type: "prompt", message: "Remind me every day" }); await settled; };
+  for (let n = 1; n <= 3; n += 1) await ask();
+  expect(there()).toEqual([true, false, true, false, false]);
+  const told = pi.heard.filter((message) => message["type"] === "tool_execution_end")[1]!["result"] as { content: { text: string }[] };
+  expect(told.content[0]!.text).toBe(`The seller already has a card for the same plugins, not answered yet, on the board at ${join(cwd, at(1))}.`);
+  rmSync(join(cwd, at(1)));
+  await ask();
+  expect(there()).toEqual([false, false, true, true, false]);
+  // Answered, the card no longer stands for a new asking.
+  const dialog = pi.heard.filter(isInput).at(-1)!, handed = pi.settled();
+  pi.write({ type: "extension_ui_response", id: dialog["id"], cancelled: true });
+  await handed;
+  expect(there()).toEqual([false, false, true, true, true]);
+  expect(customs().filter((entry) => (entry["data"] as { asked?: unknown }).asked !== undefined)).toHaveLength(4);
+}, 90_000);
 
 it("marks only the card of its own asking, and one with no end yet, every other line and byte as it was", () => {
   const at = new Date("2026-12-23T13:00:00.000Z"), wrote = new Date("2026-12-23T12:00:00.000Z");

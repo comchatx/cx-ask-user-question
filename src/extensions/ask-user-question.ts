@@ -226,6 +226,11 @@ function endCard(form: Suggestion, answer: ReturnType<typeof addedOf>): void {
     if (text !== undefined) writeFileSync(form.card, text);
   } catch { /* gone */ }
 }
+/** Whether the seller can still answer an install card: it stands in the chat, or its file holds this asking with no end. */
+function stands(form: Suggestion): boolean {
+  if (form.card === undefined) return true;
+  try { return endedCard(readFileSync(form.card, "utf8"), form.ask, "answered", new Date(), new Date()) !== undefined; } catch { return false; }
+}
 const placed = (file: string): string => `The card is on the board at ${file}. Their answer will arrive as a later message naming the card.`;
 
 type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown };
@@ -337,6 +342,10 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     promptSnippet: "Install card for one to three Plugins-page plugins, answered later",
     parameters: SUGGEST_PARAMETERS as never,
     async execute(_call, params, _signal, _update, ctx) {
+      // The same plugins asked for again while their card waits: the seller has that one card, and no second one is made.
+      const names = (packages: readonly string[]): string => [...packages].sort().join(" ");
+      const open = waiting(ctx.sessionManager.getBranch()).find((one) => one.answered === undefined && one.asked.form === PLUGINS_FORM && names(one.asked.packages) === names((params as SuggestParams).packages) && stands(one.asked))?.asked as Suggestion | undefined;
+      if (open !== undefined) return { content: [{ type: "text", text: `The seller already has a card for the same plugins, not answered yet${open.card === undefined ? "" : `, on the board at ${open.card}`}.` }], details: { ask: open.ask, ...(open.card === undefined ? {} : { file: open.card }) } };
       const where = (params as SuggestParams).place;
       const file = where === undefined ? undefined : resolve(ctx.cwd, where.file);
       const form = suggestionOf(randomUUID(), params as SuggestParams, file);
