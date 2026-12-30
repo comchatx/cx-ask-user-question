@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- `suggest_plugins` asked again for the same plugins, while their card still waits in the conversation, makes no second card. cx is told that the seller already has one, and the file it stands on. The seller had two cards for one plugin, and one still waited after they had installed it on the other. The waiting card keeps its title, its place and its words, also where the second call gives others.
+
 ## 0.3.0
 
 - `suggest_plugins` takes a `place`, as `ask_user_question` and `propose` do: the install card is written to that file on the seller's board and asked there. When it is answered, closed, or none of its plugins could be shown, the package marks the file.
