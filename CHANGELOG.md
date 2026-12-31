@@ -2,7 +2,8 @@
 
 ## 0.4.0
 
-- `ask_user_question`, `propose` and `suggest_plugins` take a `body`: what cx says about the question, in Markdown, on the card's file under the question, from the moment the card is there. Until now the card had only what cx wrote beside the call. Some models, Claude Opus 5.6 among them, hand such words on only as a short summary, so the reasons and the links were missing.
+- `ask_user_question`, `propose` and `suggest_plugins` take a `body`: what cx says about the question, in Markdown, written on the card's file under the question. Until now the card had only what cx wrote beside the call. Some models, Claude Opus 5.6 among them, hand such words on only as a short summary, so the reasons and the links were missing.
+- Update the Inbox together with this version, to 0.16.0. An older Inbox puts the words cx ends its turn with in the place of the `body`.
 
 ## 0.3.1
 
