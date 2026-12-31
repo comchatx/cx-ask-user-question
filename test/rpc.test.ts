@@ -107,8 +107,10 @@ it("in pi's RPC mode a question and a proposal given a place are written as card
   const cwd = join(home, "tenant");
   for (const directory of [agentDir, cwd, join(cwd, ".pi")]) mkdirSync(directory, { recursive: true });
   const asks = join(cwd, "board", "main", "待办", "ship-blue.md");
+  // Past the 8 KiB of a call's arguments that pi keeps in the record: the card's file is named there all the same.
+  const LONG = `**By sea is cheaper.** [The quote](https://example.com/q?a=1&b=2)\n\n${"海运便宜。".repeat(900)}`;
   const model = await loopbackModel([
-    { name: TOOL, arguments: { place: { file: asks, level: 3 }, questions: [{ question: "How should this lot ship?", options: [{ label: "By sea", description: "About 35 days" }, { label: "By air" }] }] } },
+    { name: TOOL, arguments: { place: { file: asks, level: 3 }, body: LONG, questions: [{ question: "How should this lot ship?", options: [{ label: "By sea", description: "About 35 days" }, { label: "By air" }] }] } },
     { name: PROPOSE, arguments: { place: { file: "board/main/待办/budget.md" }, title: "Raise the daily budget to $40?" } },
   ]);
   stops.push(model.close);
@@ -131,11 +133,13 @@ it("in pi's RPC mode a question and a proposal given a place are written as card
   expect(JSON.stringify(ended[1]!["result"])).toContain(`The card is on the board at ${asks}.`);
   expect(first.heard.filter(isInput)).toEqual([]);
   const card = readFileSync(asks, "utf8");
+  expect(card.split("\n---\n")[1]).toBe(`\n${LONG}\n`);
   expect(card.split("\n").slice(0, 4)).toEqual(["---", 'title: "How should this lot ship?"', "asks: true", "level: 3"]);
   expect(JSON.parse(/^questions: (.*)$/m.exec(card)![1]!)).toMatchObject({ form: OPTION_FORM, questions: [{ words: "How should this lot ship?", options: [{ name: "By sea", line: "About 35 days" }, { name: "By air" }] }] });
   const proposal = readFileSync(join(cwd, "board", "main", "待办", "budget.md"), "utf8");
   expect(JSON.parse(/^questions: (.*)$/m.exec(proposal)![1]!)).toMatchObject({ form: CONFIRM_FORM, title: "Raise the daily budget to $40?" });
   expect(proposal).not.toContain("level:");
+  expect(proposal.endsWith("}\n---\n")).toBe(true);
   // The card was put there by pi's own `write`, which the conversation's record names under the tool that called it.
   const results = first.heard.filter((message) => message["type"] === "message_end").map((message) => message["message"] as Record<string, unknown>).filter((message) => message["role"] === "toolResult");
   expect(results.map((one) => (one["nestedCalls"] as { calls: { name: string; arguments: { path: string } }[] }).calls.map((call) => [call.name, call.arguments.path]))).toEqual([[["write", asks]], [["write", join(cwd, "board", "main", "待办", "budget.md")]]]);

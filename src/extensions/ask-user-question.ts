@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 
@@ -44,6 +44,9 @@ export const PLACE = {
   description: "Write the card to this file on the seller's board. Without it, the card can stand in the seller's Inbox or in the chat.",
 } as const;
 
+/** What cx says about the asking: in the call, since a model may hand the words beside a call on only shortened, among its thinking. */
+export const BODY = { type: "string", minLength: 1, description: "What the seller reads under the question on the card's file, in Markdown, whole: what you found, reasons, links. A card in the chat does not show it." } as const;
+
 export const PROPOSE_PARAMETERS = {
   type: "object",
   additionalProperties: false,
@@ -51,6 +54,7 @@ export const PROPOSE_PARAMETERS = {
   properties: {
     title: { type: "string", minLength: 1, maxLength: PROPOSE_BOUNDS.title, description: "The one thing proposed, as a yes-or-no question the seller reads." },
     message: { type: "string", maxLength: PROPOSE_BOUNDS.message, description: "What will happen on a yes, under the question." },
+    body: BODY,
     place: PLACE,
   },
 } as const;
@@ -66,6 +70,7 @@ export const SUGGEST_PARAMETERS = {
       items: { type: "string", minLength: 1, maxLength: SUGGEST_BOUNDS.name, pattern: NPM_NAME },
       description: "The plugins, by their npm names, each once.",
     },
+    body: BODY,
     place: PLACE,
   },
 } as const;
@@ -100,18 +105,19 @@ export const PARAMETERS = {
         },
       },
     },
+    body: BODY,
     place: PLACE,
   },
 } as const;
 
 export type Place = { readonly file: string; readonly level?: 1 | 2 | 3 };
-export type Params = { readonly place?: Place; readonly questions: readonly { readonly question: string; readonly options: readonly { readonly label: string; readonly description?: string }[]; readonly multiSelect?: boolean }[] };
+export type Params = { readonly body?: string; readonly place?: Place; readonly questions: readonly { readonly question: string; readonly options: readonly { readonly label: string; readonly description?: string }[]; readonly multiSelect?: boolean }[] };
 type Choice = { readonly name: string; readonly line?: string };
 export type Form = { readonly form: typeof OPTION_FORM; readonly ask: string; readonly questions: readonly { readonly words: string; readonly options: readonly Choice[]; readonly several?: true }[] };
 export type Answer = { readonly chosen: readonly string[]; readonly own?: string } | null;
-export type ProposeParams = { readonly title: string; readonly message?: string; readonly place?: Place };
+export type ProposeParams = { readonly title: string; readonly message?: string; readonly body?: string; readonly place?: Place };
 export type Proposal = { readonly form: typeof CONFIRM_FORM; readonly ask: string; readonly title: string; readonly message?: string };
-export type SuggestParams = { readonly title: string; readonly packages: readonly string[]; readonly place?: Place };
+export type SuggestParams = { readonly title: string; readonly packages: readonly string[]; readonly body?: string; readonly place?: Place };
 /** A plugin card as the package records it; the page is sent its form, the title going as the input's title. */
 export type Suggestion = { readonly form: typeof PLUGINS_FORM; readonly ask: string; readonly title: string; readonly packages: readonly string[]; readonly card?: string };
 /** Any form this package asks: what is recorded, and asked again, under its `ask`. */
@@ -202,11 +208,15 @@ export function cardOf(form: Asked, level: Place["level"]): string {
   return ["---", `title: ${JSON.stringify(title)}`, "asks: true", ...(level === undefined ? [] : [`level: ${level}`]), `questions: ${JSON.stringify({ ...form, card: undefined })}`, "---", ""].join("\n");
 }
 
+/** Puts cx's words under a card just written. Not in the `write` itself: pi leaves a call's arguments out of its record past 8 KiB, and the chat then has no line for the card. */
+const saidUnder = (file: string, body: string | undefined): void => { if (body !== undefined) appendFileSync(file, `\n${body}\n`); };
+
 /** Has pi's own `write` put the card at its file, so the conversation's record names the card. Nothing waits on the seller. */
-async function place(form: Form | Proposal, where: Place, ctx: ExtensionToolContext, signal: AbortSignal | undefined): Promise<string> {
+async function place(form: Form | Proposal, where: Place, body: string | undefined, ctx: ExtensionToolContext, signal: AbortSignal | undefined): Promise<string> {
   const file = resolve(ctx.cwd, where.file);
   const { isError, result } = await ctx.executeTool("write", { path: file, content: cardOf(form, where.level) }, signal === undefined ? {} : { signal });
   if (isError) throw new Error(result.content.map((one) => (one.type === "text" ? one.text : "")).join("\n"));
+  saidUnder(file, body);
   return file;
 }
 
@@ -313,8 +323,8 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     parameters: PARAMETERS as never,
     async execute(_call, params, signal, _update, ctx) {
       const form = formOf(randomUUID(), params as Params);
-      const where = (params as Params).place;
-      if (where !== undefined) { const file = await place(form, where, ctx, signal); return { content: [{ type: "text", text: placed(file) }], details: { ask: form.ask, file } }; }
+      const { place: where, body } = params as Params;
+      if (where !== undefined) { const file = await place(form, where, body, ctx, signal); return { content: [{ type: "text", text: placed(file) }], details: { ask: form.ask, file } }; }
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
       return { content: [{ type: "text", text: "The card with these questions is asked of the seller. Their answers will arrive as a later message." }], details: { ask: form.ask } };
@@ -328,8 +338,8 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
     parameters: PROPOSE_PARAMETERS as never,
     async execute(_call, params, signal, _update, ctx) {
       const form = proposalOf(randomUUID(), params as ProposeParams);
-      const where = (params as ProposeParams).place;
-      if (where !== undefined) { const file = await place(form, where, ctx, signal); return { content: [{ type: "text", text: placed(file) }], details: { ask: form.ask, file } }; }
+      const { place: where, body } = params as ProposeParams;
+      if (where !== undefined) { const file = await place(form, where, body, ctx, signal); return { content: [{ type: "text", text: placed(file) }], details: { ask: form.ask, file } }; }
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
       return { content: [{ type: "text", text: "The proposal is asked of the seller as a yes-or-no card. Their Yes or No will arrive as a later message." }], details: { ask: form.ask } };
@@ -350,7 +360,7 @@ export default function askUserQuestion(pi: ExtensionAPI): void {
       const where = (params as SuggestParams).place;
       const file = where === undefined ? undefined : resolve(ctx.cwd, where.file);
       const form = suggestionOf(randomUUID(), params as SuggestParams, file);
-      if (file !== undefined) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, cardOf(form, where!.level)); }
+      if (file !== undefined) { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, cardOf(form, where!.level)); saidUnder(file, (params as SuggestParams).body); }
       pi.appendEntry(KIND, { asked: form });
       ask(form, ctx);
       return { content: [{ type: "text", text: `${file === undefined ? "The plugin card was asked for." : `The plugin card is on the board at ${file}.`} An Install, once its plugin is installed and loaded, a close, or that none of the plugins could be shown, arrives as a later message.` }], details: { ask: form.ask, ...(file === undefined ? {} : { file }) } };
