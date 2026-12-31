@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- `ask_user_question`, `propose` and `suggest_plugins` take a `body`: what cx says about the question, in Markdown, written on the card's file under the question. Until now the card had only what cx wrote beside the call. Some models, Claude Opus 5.6 among them, hand such words on only as a short summary, so the reasons and the links were missing.
+- Update the Inbox together with this version, to 0.16.0. An older Inbox puts the words cx ends its turn with in the place of the `body`.
+
 ## 0.3.1
 
 - `suggest_plugins` asked again for the same plugins, while their card still waits in the conversation, makes no second card. cx is told that the seller already has one, and the file it stands on. The seller had two cards for one plugin, and one still waited after they had installed it on the other. The waiting card keeps its title, its place and its words, also where the second call gives others.
