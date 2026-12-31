@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The skill for cx no longer says that a question's card stays open whatever you write in the chat.
+
 ## 0.4.0
 
 - `ask_user_question`, `propose` and `suggest_plugins` take a `body`: what cx says about the question, in Markdown, written on the card's file under the question. Until now the card had only what cx wrote beside the call. Some models, Claude Opus 5.6 among them, hand such words on only as a short summary, so the reasons and the links were missing.
