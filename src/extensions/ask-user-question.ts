@@ -241,7 +241,7 @@ function stands(form: Suggestion): boolean {
   if (form.card === undefined) return true;
   try { return endedCard(readFileSync(form.card, "utf8"), form.ask, "answered", new Date(), new Date()) !== undefined; } catch { return false; }
 }
-const placed = (file: string): string => `The card is on the board at ${file}. Their answer will arrive as a later message naming the card.`;
+const placed = (file: string): string => `The card is on the board at ${file}. An answer given on it arrives as a later message naming the card. An answer given in the chat leaves the card waiting until \`done: answered\`, \`doneAt\` and the seller's own words as \`answer\` stand in its head.`;
 
 type Entry = { readonly type: string; readonly customType?: string; readonly data?: unknown; readonly details?: unknown };
 /** An asking cx does not have the answer to: unanswered, or answered with a value the seller gave that never reached cx. */

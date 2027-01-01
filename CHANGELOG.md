@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- When cx asks on a card, the tool's answer tells it what such a card needs once you have answered in the chat: to be marked as answered, with your own words. Until now this stood only in the Inbox's skill, which cx does not always open, and then the card went on asking.
+
 ## 0.4.1
 
 - The skill for cx no longer says that a question's card stays open whatever you write in the chat.
