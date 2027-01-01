@@ -131,6 +131,7 @@ it("in pi's RPC mode a question and a proposal given a place are written as card
   const ended = first.heard.filter((message) => message["type"] === "tool_execution_end");
   expect(ended.map((one) => [one["toolName"], one["isError"]])).toEqual([["write", false], [TOOL, false], ["write", false], [PROPOSE, false]]);
   expect(JSON.stringify(ended[1]!["result"])).toContain(`The card is on the board at ${asks}.`);
+  for (const one of [ended[1]!, ended[3]!]) expect(JSON.stringify(one["result"])).toContain("An answer given in the chat leaves the card waiting until `done: answered`, `doneAt` and the seller's own words as `answer` stand in its head.");
   expect(first.heard.filter(isInput)).toEqual([]);
   const card = readFileSync(asks, "utf8");
   expect(card.split("\n---\n")[1]).toBe(`\n${LONG}\n`);
