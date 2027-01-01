@@ -7,7 +7,6 @@ description: "The question card for the seller, by `ask_user_question`, `propose
 - Every question also takes the seller's own words, and the seller may skip any question or close the card.
 - The three tools return at once: the seller may answer now, later, or never.
 - The answers arrive as a new message that starts with "The seller answered your questions:", one line a question. A skipped question reads "(skipped)". A closed card reads "The seller closed your questions without answering them."
-- A message the seller sends while the card waits is a message; the card stays.
 - `propose` puts one thing on a card for a yes or a no: a `title` of up to 100 characters, the question the seller reads, and an optional `message` of up to 300, what will happen. The card's two answers are No and Yes; it has no skip.
 - The answer to `propose` arrives as a new message: "The seller answered Yes to your proposal: <title>" or "The seller answered No to your proposal: <title>".
 - `suggest_plugins` is the install card for Plugins-page plugins: one to three, by their npm names, on one card, each drawn as the Plugins page draws it, with its own install control; nothing is installed unless the seller presses. An Install, once its plugin is installed and loaded, the seller's close, or that none of the plugins could be shown, arrives as a later message.
